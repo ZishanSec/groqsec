@@ -6,8 +6,8 @@ JSON-schema output -> cached findings (JSONL).
 
 Quick start:
     export GROQ_API_KEY=gsk_...
-    python3 groq_js_analyze.py --dry-run path/to/source
-    python3 groq_js_analyze.py path/to/source --max-requests 60
+    python3 groqsec.py --dry-run path/to/source
+    python3 groqsec.py path/to/source --max-requests 60
 
 Free-tier guard rails (per organization, per model, as of 2026-12):
     openai/gpt-oss-120b, openai/gpt-oss-20b, qwen/qwen3.8-27b

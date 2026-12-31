@@ -7,9 +7,9 @@ overlapping chunks tend to produce; and lets you filter by severity/confidence
 before the next agent ever sees a token.
 
 Usage:
-    python3 compact_findings.py groq_findings.jsonl --format jsonl > compact.jsonl
-    python3 compact_findings.py groq_findings.jsonl --format md > compact.md
-    python3 compact_findings.py groq_findings.jsonl --min-severity medium --min-confidence medium
+    python3 compact_finding.py groq_findings.jsonl --format jsonl > compact.jsonl
+    python3 compact_finding.py groq_findings.jsonl --format md > compact.md
+    python3 compact_finding.py groq_findings.jsonl --min-severity medium --min-confidence medium
 """
 
 from __future__ import annotations

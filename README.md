@@ -62,13 +62,13 @@ Paths are **required** — pass one or more source files or directories.
 
 ```bash
 # 1. Preview what would be analyzed; no API calls, no API key needed
-python3 groq_js_analyze.py --dry-run path/to/source
+python3 groqsec.py --dry-run path/to/source
 
 # 2. Real run: up to 60 API calls, rotating the three free models
-python3 groq_js_analyze.py path/to/source --max-requests 60
+python3 groqsec.py path/to/source --max-requests 60
 
 # 3. Also sample minified bundles (skip if you have readable source maps)
-python3 groq_js_analyze.py path/to/source --include-minified --max-requests 60
+python3 groqsec.py path/to/source --include-minified --max-requests 60
 
 # 4. Boil the raw output down to a readable, deduplicated shortlist
 python3 compact_finding.py groq_findings.jsonl --format md > compact.md
@@ -80,7 +80,7 @@ cache.
 
 ## Usage guide
 
-### Analyzer (`groq_js_analyze.py`)
+### Analyzer (`groqsec.py`)
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -109,7 +109,7 @@ fresh pass without touching the old cache file — and changing `--model` or
 Example — run with a custom reviewer prompt:
 
 ```bash
-python3 groq_js_analyze.py path/to/source \
+python3 groqsec.py path/to/source \
   --system-prompt-file my_review_prompt.md --max-requests 60
 ```
 
