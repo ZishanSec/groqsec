@@ -91,14 +91,15 @@ def compact(args):
 
             item = {
                 "file": file_,
-                "line_start": record.get("line_start", 0),
-                "line_end": record.get("line_end", 0),
+                "line_start": finding.get("line_start") or record.get("line_start", 0),
+                "line_end": finding.get("line_end") or record.get("line_end", 0),
                 "severity": finding.get("severity", ""),
                 "confidence": finding.get("confidence", ""),
                 "category": finding.get("category", ""),
                 "title": finding.get("title", ""),
                 "evidence": evidence,
                 "test_idea": finding.get("test_idea", ""),
+                "verified": bool(finding.get("verified", False)),
             }
             if args.keep_why:
                 item["why"] = finding.get("why", "")
@@ -140,9 +141,10 @@ def emit_md(items, out):
         out.write(f"## {file_}\n")
         for item in group:
             loc = f"{item['line_start']}-{item['line_end']}" if item["line_start"] else "min"
+            flag = "ok" if item.get("verified") else "UNVERIFIED"
             out.write(
                 f"- [{item['severity']}/{item['confidence']}] {item['category']} "
-                f"L{loc}: {item['title']}\n"
+                f"L{loc} [{flag}]: {item['title']}\n"
                 f"  ev: {item['evidence']}\n"
                 f"  test: {item['test_idea']}\n"
             )

@@ -1,149 +1,143 @@
-# groqsec
+<div align="center">
 
-**groqsec** is a free-tier Groq-assisted security triage tool for
-JavaScript/TypeScript source trees. The LLM only ever sees locally ranked,
-token-budgeted code excerpts; findings are **leads to validate, not
-confirmed vulnerabilities**.
+# 🕵️ groqsec
 
-## What is this tool for?
+### Hundreds of JS files. No time. Free AI triage.
 
-Security researchers who test a website through a bug-bounty program often end
-up with hundreds of source files and no time to read them all. This tool helps
-by pre-reading that code for you:
+**Ranks your JavaScript/TypeScript source locally, sends only the juiciest snippets to Groq's free tier, and hands you leads to verify.**
 
-1. It picks the files most likely to contain security issues (things like
-   login, payment, admin, or API code).
-2. It cuts them into small snippets that fit a free AI API's limits.
-3. It asks the AI to point out concrete, suspicious spots — for example a
-   price that is only checked in the browser, or a page that trusts a
-   user-supplied ID too much.
-4. It writes every lead to a file with the exact code quoted, a reason, and a
-   suggested manual test, so a human can verify it later.
+![Python](https://img.shields.io/badge/Python-3.9+-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Groq](https://img.shields.io/badge/Groq-Free_Tier-F55036?style=for-the-badge)
+![Targets](https://img.shields.io/badge/Targets-JS_%2F_TS-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
+![Use](https://img.shields.io/badge/Use-Authorized_Only-success?style=for-the-badge)
 
-Think of it as a junior analyst with great instincts who reads the most
-promising pages first and leaves sticky notes. It is **not** a scanner that
-hacks a website: it never contacts the target, it only reads files on your
-disk, and every lead still needs human verification before you report it.
+[Quick start](#-quick-start) •
+[How it works](#%EF%B8%8F-how-it-works) •
+[Options](#%EF%B8%8F-options) •
+[Limits](#-free-tier-limits) •
+[Rules](#%EF%B8%8F-responsible-use)
 
-## How it works
+</div>
 
-```
-source files ──► local ranking ──► chunking ──► Groq API (3 free models)
-                                                       │
-              groq_findings.jsonl ◄─────────────────────┘
-              (findings + evidence + test ideas)
-```
+---
 
-- **Ranking**: file names (auth, payment, admin…) and content (tokens, secrets,
-  redirects, prices…) raise a file's priority. Only the top-ranked files are
-  analyzed.
-- **Chunking**: readable files are split at line boundaries with a small
-  overlap; minified bundles (opt-in) are sampled evenly across the whole file,
-  so the end of a big bundle is not ignored.
-- **Pacing**: the script rotates three Groq models and enforces their free-tier
-  limits (requests and tokens per minute/day), waits when a limit is busy, and
-  honors `Retry-After` on 429 responses.
-- **Caching**: each snippet is fingerprinted, so reruns skip work you already
-  paid for.
+## 🎯 Why groqsec?
 
-## Setup
+You pull source maps from a bug-bounty target and get a mountain of code. **Which file do you read first?**
+
+groqsec is your junior analyst: it reads the most promising files first and leaves sticky notes.
+
+| | |
+|---|---|
+| 🧠 **Smart ranking** | Auth, payment, admin and API code goes to the front of the queue |
+| 💸 **Free to run** | Rotates 3 Groq models and paces itself within free-tier limits |
+| ♻️ **Cached** | Finished snippets are never paid for twice |
+| 🧾 **Actionable** | Each lead has severity, evidence, reasoning and a manual test idea |
+| 🔒 **Never touches the target** | Only reads files on your disk (snippets are sent to Groq) |
+
+> [!WARNING]
+> Findings are **leads, not confirmed vulnerabilities**. The AI can be wrong or misquote code. Verify everything before reporting.
+
+## 🚀 Quick start
 
 ```bash
 pip install openai tiktoken
-export GROQ_API_KEY=gsk_...   # get one at https://console.groq.com/keys
-```
+export GROQ_API_KEY=gsk_...        # https://console.groq.com/keys
 
-> `tiktoken` downloads its vocabulary on first use, so the very first run
-> needs internet access even in `--dry-run` mode.
-
-## Quick start
-
-Paths are **required** — pass one or more source files or directories.
-
-```bash
-# 1. Preview what would be analyzed; no API calls, no API key needed
+# 1. Preview the plan (no API key, no API calls)
 python3 groqsec.py --dry-run path/to/source
 
-# 2. Real run: up to 60 API calls, rotating the three free models
-python3 groqsec.py path/to/source --max-requests 60
+# 2. Hunt
+python3 groqsec.py path/to/source --max-requests 60 \
+  --context "E-commerce app: Next.js + tRPC, coupons, B2B accounts"
 
-# 3. Also sample minified bundles (skip if you have readable source maps)
-python3 groqsec.py path/to/source --include-minified --max-requests 60
-
-# 4. Boil the raw output down to a readable, deduplicated shortlist
+# 3. Get a clean shortlist
 python3 compact_finding.py groq_findings.jsonl --format md > compact.md
 ```
 
-Run from the same directory every time: file names in the cache key are
-relative to your working directory, so switching directories invalidates the
-cache.
+> [!TIP]
+> `--context` is worth your time. Describing the target helps the model reason about business logic.
 
-## Usage guide
+## ⚙️ How it works
 
-### Analyzer (`groqsec.py`)
-
-| Option | Default | Meaning |
-|---|---|---|
-| `paths` (required) | — | Files or directories to analyze. `node_modules`, `dist`, `build`, `.next`, etc. are always skipped. |
-| `--context` | built-in example | Short description of the target app; helps the AI reason about business logic. Describe *your* target here. |
-| `--model` | 3 free models | Repeatable, e.g. `--model qwen/qwen3.8-27b`. |
-| `--max-requests` | 60 | API calls allowed in this run. |
-| `--max-input-tokens` | 2000 | Input budget per request. |
-| `--max-output-tokens` | 900 | Output budget per request. |
-| `--max-files` | 800 | How many of the top-ranked files to consider. |
-| `--max-file-bytes` | 2,000,000 | Skip files larger than this. |
-| `--max-chunks-per-file` | 4 | Cap per file, so one file can't eat the whole budget. |
-| `--include-minified` | off | Analyze bundles with very long lines. |
-| `--minified-max-windows` | 24 | Match windows sampled per minified bundle. |
-| `--system-prompt` | built-in | Replace the reviewer prompt with literal text. |
-| `--system-prompt-file` | built-in | Replace the reviewer prompt from a file (plain text, or a `SKILL.md` — YAML frontmatter between `---` markers is stripped automatically). |
-| `--reasoning-effort` | low | For `openai/gpt-oss*` models only. |
-| `--dry-run` | off | Print the plan and the first prompt, then exit. |
-| `--out` / `--cache` / `--state` | script folder | Output file paths (see below). |
-
-`--system-prompt` and `--system-prompt-file` are mutually exclusive. Because
-the cache key includes the system prompt, swapping in a custom prompt starts a
-fresh pass without touching the old cache file — and changing `--model` or
-`--reasoning-effort` alone does **not** (it reuses cached results).
-
-Example — run with a custom reviewer prompt:
-
-```bash
-python3 groqsec.py path/to/source \
-  --system-prompt-file my_review_prompt.md --max-requests 60
+```mermaid
+flowchart LR
+    A[📁 Source files] --> B[🧠 Local ranking]
+    B --> C[✂️ Chunking]
+    C --> D{💾 Cached?}
+    D -- yes --> F[📝 groq_findings.jsonl]
+    D -- no --> E[🤖 Groq: 3 models]
+    E --> F
+    F --> G[🗜️ Compactor]
+    G --> H[📋 Shortlist]
 ```
 
-### Compactor (`compact_finding.py`)
+1. **Rank**: file names and content (tokens, secrets, redirects, prices) raise priority.
+2. **Chunk**: readable files split at line boundaries with overlap. Minified bundles (opt-in) are sampled across the whole file.
+3. **Pace**: models rotate, per-minute and daily budgets are enforced, `429` responses are retried after a wait.
+4. **Cache**: each snippet is fingerprinted, so reruns skip finished work.
 
-Turns the raw JSONL into a token-dense shortlist for review or for feeding a
-downstream agent.
+## 🔎 What it hunts
+
+`Broken access control / IDOR` · `Auth & session flaws` · `Open redirects` · `Payment & business logic` · `Leaked secrets` · `XSS / postMessage / SSRF / injection` · `Privacy leaks`
+
+## 🎛️ Options
+
+<details>
+<summary><b>Analyzer: <code>groqsec.py</code></b></summary>
 
 | Option | Default | Meaning |
 |---|---|---|
-| `input` (required) | — | A `groq_findings.jsonl` file. |
-| `--format` | `jsonl` | `jsonl` or `md` (markdown grouped by file). |
-| `--min-severity` / `--min-confidence` | `info` / `low` | Drop weaker findings. |
-| `--max-evidence-chars` | 160 | Truncate quoted evidence (0 = keep all). |
-| `--keep-why` | off | Keep the (large) reasoning field. |
-| `--short-keys` | off | JSONL with 1–3 character keys, e.g. `f`, `sev`, `ev`. |
-| `--limit` | 0 | Keep only the top N findings after sorting. |
+| `paths` (required) | | Files or directories. `node_modules`, `dist`, `build`, `.next` etc. are skipped during directory walks |
+| `--context` | built-in example | Short description of the target app |
+| `--model` | 3 free models | Repeatable |
+| `--max-requests` | 60 | API calls allowed per run |
+| `--max-input-tokens` | 2000 | Input budget per request |
+| `--max-output-tokens` | 900 | Output budget per request |
+| `--max-files` | 800 | Top-ranked files to consider |
+| `--max-file-bytes` | 2,000,000 | Skip larger files |
+| `--max-chunks-per-file` | 4 | Stops one file eating the budget |
+| `--include-minified` | off | Analyze bundles with very long lines |
+| `--minified-max-windows` | 24 | Match windows sampled per bundle |
+| `--system-prompt` | built-in | Replace the reviewer prompt with text |
+| `--system-prompt-file` | built-in | Replace it from a file (plain text or `SKILL.md`; frontmatter is stripped) |
+| `--reasoning-effort` | low | `openai/gpt-oss*` models only |
+| `--dry-run` | off | Print the plan and first prompt, then exit |
+| `--out` / `--cache` / `--state` | script folder | Output file paths |
+
+`--system-prompt` and `--system-prompt-file` are mutually exclusive. A new prompt starts a fresh pass. Changing only `--model` or `--reasoning-effort` reuses cached results.
+
+</details>
+
+<details>
+<summary><b>Compactor: <code>compact_finding.py</code></b></summary>
+
+| Option | Default | Meaning |
+|---|---|---|
+| `input` (required) | | A `groq_findings.jsonl` file |
+| `--format` | `jsonl` | `jsonl` or `md` |
+| `--min-severity` | `info` | Drop weaker severities |
+| `--min-confidence` | `low` | Drop weaker confidence |
+| `--max-evidence-chars` | 160 | Truncate evidence (0 = keep all) |
+| `--keep-why` | off | Keep the reasoning field |
+| `--short-keys` | off | Compact JSONL keys (`f`, `sev`, `ev`) |
+| `--limit` | 0 | Keep only the top N |
 
 ```bash
-# Only medium+ severity and confidence, markdown, max 200 chars of evidence
 python3 compact_finding.py groq_findings.jsonl --format md \
-  --min-severity medium --min-confidence medium --max-evidence-chars 200 > compact.md
+  --min-severity medium --min-confidence medium > compact.md
 ```
 
-### Output files
+</details>
 
-All three default to the folder containing the scripts.
+<details>
+<summary><b>Output files and a quick <code>jq</code> filter</b></summary>
 
-- `groq_findings.jsonl` — one record per analyzed snippet: findings + model +
-  line range.
-- `groq_cache.json` — fingerprint → result map; reruns skip finished snippets.
-- `groq_state.json` — per-model daily request/token usage (auto-resets daily).
-
-Quick filter without the compactor:
+| File | Contents |
+|---|---|
+| `groq_findings.jsonl` | One record per snippet: findings, model, line range |
+| `groq_cache.json` | Fingerprint → result |
+| `groq_state.json` | Daily usage per model |
 
 ```bash
 jq -r 'select(.findings|length>0) |
@@ -152,43 +146,39 @@ jq -r 'select(.findings|length>0) |
   groq_findings.jsonl
 ```
 
-## Free-tier limits (as of Dec 2026)
+</details>
 
-Per organization, per model:
-`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b` — 10 RPM,
-100 RPD, 8K TPM, 200K TPD. The script rotates models and enforces slightly
-lower targets (9 RPM / 95 RPD / 7.8K TPM / 190K TPD) as a safety margin;
-check your account's live limits at https://console.groq.com/settings/limits.
+## 📊 Free-tier limits
 
-TPM is the usual bottleneck. At roughly 2,900 tokens per request (2K input +
-900 output), the sliding windows settle near 5.8 requests/min across the three
-models — about 10 minutes for a 60-call run — and the daily ceiling is roughly
-195 calls. Budget about three default 60-call runs per day at full-size
-prompts.
+As of Dec 2026, per organization, per model (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, `qwen/qwen3.8-27b`):
 
-## Notes & responsible use
+| | RPM | RPD | TPM | TPD |
+|---|---|---|---|---|
+| Groq limit | 10 | 100 | 8K | 200K |
+| groqsec target | 9 | 95 | 7.8K | 190K |
 
-- **Authorization first**: only analyze target code if the bug-bounty program
-  allows third-party/AI processing of it.
-- **Never send secrets**: no cookies, session tokens, account data, or
-  other-user PII in anything you paste or pass as context.
-- **Verify before reporting**: every finding is a lead. Reproduce it with an
-  authorized manual test before writing a report.
-- Models and limits change; confirm them in the Groq docs before large runs.
-- Minified bundles are sampled evenly across all regex matches (including the
-  first and last); overlapping windows are merged, then split into
-  request-sized pieces so a merged span is not truncated by the token budget.
-- `--max-input-tokens + --max-output-tokens` must stay within the per-minute
-  token budget (7,800); oversized chunks are skipped with a warning rather
-  than waiting forever.
+A 60-call run takes about **10 minutes**, with a daily ceiling of roughly **195 calls** at full-size prompts. Check your [live limits](https://console.groq.com/settings/limits).
 
-## Troubleshooting
+## 🩺 Troubleshooting
 
-- **Hangs on startup** — `tiktoken` is fetching its vocabulary; the first run
-  needs internet access.
-- **`GROQ_API_KEY is not set`** — export the key (see Setup) or get one at
-  https://console.groq.com/keys.
-- **`the following arguments are required: paths`** — pass at least one file or
-  directory to analyze.
-- **Reruns redo everything** — you ran from a different directory (relative
-  file paths are part of the cache key) or changed the system prompt/context.
+| Symptom | Fix |
+|---|---|
+| Hangs on startup | `tiktoken` is downloading its vocabulary; the first run needs internet |
+| `GROQ_API_KEY is not set` | Export your key |
+| `arguments are required: paths` | Pass at least one file or directory |
+| Reruns redo everything | Run from the same directory and keep the same prompt and context |
+| Chunk skipped with a warning | Input + output tokens must fit within 7,800 |
+
+## 🛡️ Responsible use
+
+- ✅ **Authorization first.** Analyze code only if the program allows third-party AI processing.
+- 🚫 **Never send secrets.** No cookies, session tokens, account data or other users' PII.
+- 🔬 **Verify before reporting.** Reproduce every lead with an authorized manual test.
+
+---
+
+<div align="center">
+
+**Built for bug hunters who'd rather test than scroll.** ⭐ Star it if it saves you time.
+
+</div>
