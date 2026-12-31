@@ -32,6 +32,7 @@ SHORT_KEYS = {
     "title": "t",
     "evidence": "ev",
     "test_idea": "ti",
+    "verified": "ok",
 }
 
 
@@ -99,8 +100,9 @@ def compact(args):
                 "title": finding.get("title", ""),
                 "evidence": evidence,
                 "test_idea": finding.get("test_idea", ""),
-                "verified": bool(finding.get("verified", False)),
             }
+            if "verified" in finding:
+                item["verified"] = finding["verified"]
             if args.keep_why:
                 item["why"] = finding.get("why", "")
             items.append(item)
@@ -141,10 +143,10 @@ def emit_md(items, out):
         out.write(f"## {file_}\n")
         for item in group:
             loc = f"{item['line_start']}-{item['line_end']}" if item["line_start"] else "min"
-            flag = "ok" if item.get("verified") else "UNVERIFIED"
+            flag = {True: " [ok]", False: " [UNVERIFIED]"}.get(item.get("verified"), "")
             out.write(
                 f"- [{item['severity']}/{item['confidence']}] {item['category']} "
-                f"L{loc} [{flag}]: {item['title']}\n"
+                f"L{loc}{flag}: {item['title']}\n"
                 f"  ev: {item['evidence']}\n"
                 f"  test: {item['test_idea']}\n"
             )
