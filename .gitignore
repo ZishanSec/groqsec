@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+
+# Generated findings and run state — never commit these
+groq_findings.jsonl
+groq_cache.json
+groq_state.json
+compact.md
+compact.jsonl
+*.tmp
+
+# Secrets
+.env
+.env.*
+
+# Editor / OS noise
+.DS_Store
